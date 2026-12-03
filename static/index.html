@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Incident Response Dashboard — SOC</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="layout">
+    <header class="topbar">
+      <div>
+        <span class="pill">SOC / IR Operations • Local Lab</span>
+        <h1>Incident Response Dashboard</h1>
+      </div>
+      <div class="topbar-actions">
+        <a href="/api/reports/export?format=json" target="_blank" class="btn-secondary">Exportar JSON</a>
+        <a href="/api/reports/export?format=csv" class="btn-secondary">Exportar CSV</a>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Indicadores de incidentes">
+      <div class="kpi-card">
+        <span class="kpi-label">Total de Incidentes</span>
+        <strong id="kpi-total">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Ativos (Open / Invest. / Contained)</span>
+        <strong id="kpi-active">0</strong>
+      </div>
+      <div class="kpi-card critical">
+        <span class="kpi-label">Críticos (CRITICAL)</span>
+        <strong id="kpi-critical">0</strong>
+      </div>
+      <div class="kpi-card high">
+        <span class="kpi-label">Altos (HIGH)</span>
+        <strong id="kpi-high">0</strong>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="left-col">
+        <div class="card">
+          <div class="section-header">
+            <h2>Fila de Incidentes</h2>
+            <span id="results-count" class="muted">0 resultados</span>
+          </div>
+
+          <div class="filters">
+            <input type="search" id="filter-q" placeholder="Pesquisar por código, título, evidência ou responsável...">
+            <select id="filter-category" aria-label="Filtrar por categoria">
+              <option value="">Todas as categorias</option>
+            </select>
+            <select id="filter-severity" aria-label="Filtrar por gravidade">
+              <option value="">Todas as gravidades</option>
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+            <select id="filter-status" aria-label="Filtrar por status">
+              <option value="">Todos os status</option>
+              <option value="OPEN">OPEN</option>
+              <option value="INVESTIGATING">INVESTIGATING</option>
+              <option value="CONTAINED">CONTAINED</option>
+              <option value="RESOLVED">RESOLVED</option>
+              <option value="CLOSED">CLOSED</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Título</th>
+                  <th>Categoria</th>
+                  <th>Gravidade</th>
+                  <th>Status</th>
+                  <th>Responsável</th>
+                </tr>
+              </thead>
+              <tbody id="incidents-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="detail-card">
+          <div class="section-header">
+            <h2 id="detail-title">Selecione um incidente para ver detalhes e linha do tempo</h2>
+            <span id="detail-code" class="pill"></span>
+          </div>
+          <div id="detail-body" class="hidden">
+            <div class="detail-meta" id="detail-meta"></div>
+            <div class="detail-block">
+              <h3>Descrição</h3>
+              <p id="detail-description"></p>
+            </div>
+            <div class="detail-block">
+              <h3>Evidências Registradas</h3>
+              <p id="detail-evidence"></p>
+            </div>
+
+            <div class="detail-forms">
+              <form id="status-form" class="mini-form">
+                <h3>Atualizar Status</h3>
+                <select id="new-status" required>
+                  <option value="OPEN">OPEN</option>
+                  <option value="INVESTIGATING">INVESTIGATING</option>
+                  <option value="CONTAINED">CONTAINED</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+                <input type="text" id="status-author" placeholder="Analista responsável" required>
+                <input type="text" id="status-notes" placeholder="Observação da mudança de status">
+                <button type="submit" class="btn-primary">Salvar Status</button>
+              </form>
+
+              <form id="action-form" class="mini-form">
+                <h3>Registrar Ação de Resposta</h3>
+                <select id="action-type" required>
+                  <option value="TRIAGE">TRIAGE</option>
+                  <option value="ANALYSIS">ANALYSIS</option>
+                  <option value="CONTAINMENT">CONTAINMENT</option>
+                  <option value="ERADICATION">ERADICATION</option>
+                  <option value="RECOVERY">RECOVERY</option>
+                  <option value="LESSONS_LEARNED">LESSONS_LEARNED</option>
+                </select>
+                <input type="text" id="action-author" placeholder="Analista responsável" required>
+                <input type="text" id="action-notes" placeholder="Descreva a ação executada..." required>
+                <button type="submit" class="btn-secondary">Adicionar à Linha do Tempo</button>
+              </form>
+            </div>
+
+            <div class="detail-block">
+              <h3>Linha do Tempo de Resposta</h3>
+              <ul id="timeline-list" class="timeline"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="right-col">
+        <div class="card">
+          <h2>Registrar Novo Incidente</h2>
+          <form id="create-form" class="stack">
+            <label>
+              Título
+              <input type="text" id="inc-title" required minlength="4" placeholder="Ex.: Tentativa de acesso suspeito VPN">
+            </label>
+            <label>
+              Categoria
+              <select id="inc-category" required></select>
+            </label>
+            <label>
+              Gravidade
+              <select id="inc-severity" required>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH" selected>HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+            </label>
+            <label>
+              Data e Horário
+              <input type="datetime-local" id="inc-occurred" required>
+            </label>
+            <label>
+              Responsável
+              <input type="text" id="inc-assignee" required placeholder="Ex.: Luan Matos (SOC N1)">
+            </label>
+            <label>
+              Descrição
+              <textarea id="inc-description" rows="3" required placeholder="Contexto do evento detectado..."></textarea>
+            </label>
+            <label>
+              Evidências (hashes, IPs fictícios, logs)
+              <textarea id="inc-evidence" rows="2" placeholder="Ex.: IP 203.0.113.77, alerta SOC-0006"></textarea>
+            </label>
+            <button type="submit" class="btn-primary">Cadastrar Incidente</button>
+            <p id="form-feedback" class="muted"></p>
+          </form>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
